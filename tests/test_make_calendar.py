@@ -381,3 +381,37 @@ class BuiltAt(Base):
         import built_at
         raw = os.path.join(FX, 'raw_업무.json')
         self.assertEqual(st['source_at'], built_at.from_raw(raw))
+
+
+class SsotJeongbon(Base):
+    """261130 SSOT: 정본 「업무」 탭(표준 머리글·구간 나눠 읽기)도 옛 현황판 덤프와 같은 결과."""
+    STD = {'ID': '건번호', '분류': '유형', '담당 1봇': '담당봇', '다음 행동': '다음행동', '담당·상대': '담당'}
+
+    def _jeongbon_raw(self):
+        import csv as _csv
+        rows = make_calendar.read_table(os.path.join(FX, 'raw_업무.json'))
+        head = [self.STD.get(h.strip(), h.strip()) for h in rows[0]]
+        st = {'할 일': '할일', '진행 중': '진행'}
+        si = head.index('상태')
+        body = [r[:si] + [st.get(r[si], r[si])] + r[si + 1:] if len(r) > si else r for r in rows[1:]]
+        def csvs(rs):
+            b = io.StringIO(); _csv.writer(b, lineterminator='\n').writerows(rs); return b.getvalue()
+        half = len(body) // 2
+        d = {'spreadsheetId': '1HRgiX2z2AfUhPYPx3LmJAy9nbjMWBr7F6K8A-2AeY_0', 'truncated': False,
+             'ranges': [{'sheet': '업무', 'content': csvs([head] + body[:half])}, {'sheet': '업무', 'content': csvs(body[half:])},
+                        {'sheet': 'OJNT_기숙사', 'content': 'x,y\n1,2'}]}
+        p = os.path.join(self.out, 'raw_jb.json')
+        json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
+        return p
+
+    def test_same_tasks_as_legacy(self):
+        old = make_calendar.parse_tasks(make_calendar.read_table(os.path.join(FX, 'raw_업무.json')), 2026)
+        new = make_calendar.parse_tasks(make_calendar.read_table(self._jeongbon_raw()), 2026)
+        self.assertEqual(old, new)
+
+    def test_refresh_rejects_old_board(self):
+        import refresh_all
+        p = os.path.join(self.out, 'old.json')
+        json.dump({'spreadsheetId': '1Q04v2VU3zTBh07XPRXprLzvlpjl2tNTEglRlQQFSwbI', 'ranges': []}, open(p, 'w'))
+        self.assertNotEqual(refresh_all.raw_sheet_id(p), refresh_all.SSOT_ID)
+        self.assertEqual(refresh_all.raw_sheet_id(self._jeongbon_raw()), refresh_all.SSOT_ID)

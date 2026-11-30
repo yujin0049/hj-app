@@ -2,6 +2,8 @@
 """계획 달력·현황표 갱신 한 번에: 원자료(커넥터로 읽어 박스에 둔 덤프) → data/*.json → 개인정보 검사 → 미리보기 워커 파일.
 사용: refresh_all.py [--raw-dir /workspace/hj_audit/calendar] [--worker hj-pv-calendar] [--no-worker]
 - 시트 읽기는 부르는 쪽(봇)이 커넥터로 해서 raw_업무.json · raw_ojnt.json 으로 저장해 둔다(이 스크립트는 인터넷 안 씀).
+  261130 SSOT: raw_업무.json = 「경남항공교육원 정본 시트」(1HRgiX2z2AfUhPYPx3LmJAy9nbjMWBr7F6K8A-2AeY_0) 「업무」 탭,
+  ranges 업무!A1:AB60 · 업무!A61:AB160 · 업무!A161:AB300 을 한 호출로(한 번에 읽으면 잘림). 옛 현황판_v01 덤프는 거부(fail-closed).
 - data/meta.json 에 「마지막 갱신」(KST)·원문 해시·생성시각을 남긴다. 현황판 원자료가 1시간을 넘으면 변환하지 않고 멈춘다(fail-closed). 실패하면 예전 data 는 그대로 두고 refreshed_at 은 바꾸지 않는다.
 - 개인정보 검사(cal_pii_check) 실패 = 종료 코드 2, 워커 파일 안 만듦(배포하면 안 됨).
 - 배포는 이 스크립트가 하지 않는다: 만든 /workspace/hj_audit/preview/<워커>.js 를 Cloudflare 커넥터 execute 로 보낸다."""
@@ -40,6 +42,22 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+SSOT_ID = '1HRgiX2z2AfUhPYPx3LmJAy9nbjMWBr7F6K8A-2AeY_0'  # 261130 정본 시트(업무 탭). 옛 현황판_v01 은 동결
+
+
+def raw_sheet_id(path):
+    """커넥터 덤프의 spreadsheetId. 모양이 다르면 None(검사 생략·기존 동작)."""
+    try:
+        t = open(path, encoding='utf-8').read()
+        i = t.find('{"spreadsheetId')
+        if i < 0:
+            return None
+        d, _ = json.JSONDecoder().raw_decode(t[i:])
+        return d.get('spreadsheetId')
+    except (OSError, ValueError):
+        return None
+
+
 BOARD_MAX_H = 1
 PORTAL_MAX_H = 24
 
@@ -68,6 +86,10 @@ def main(argv=None):
             continue
         age_h = (now.timestamp() - os.path.getmtime(raw)) / 3600
         src_sha = sha256_file(raw)
+        if key == '현황판' and raw_sheet_id(raw) not in (None, SSOT_ID):
+            steps[key] = {'ok': False, 'source_sha256': src_sha, 'why': '정본 시트가 아닌 원자료(표시 차단)'}
+            ok = False
+            continue
         # 현황판 원자료는 1시간, 그 밖(OJNT 등)은 포털 24시간. 넘으면 변환하지 않음(fail-closed).
         lim = BOARD_MAX_H if key == '현황판' else PORTAL_MAX_H
         if age_h > lim:
