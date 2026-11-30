@@ -14,8 +14,13 @@
   }
 
   function staleHtml(meta, esc) {
+    if (window.HJFresh && window.HJFresh.failClosed) {
+      var fc = window.HJFresh.failClosed(meta, Date.now(), window.HJFresh.BOARD_MAX_MS);
+      if (fc.blocked) return window.HJFresh.blockHtml(fc, esc);
+    }
     if (!window.HJCal || !window.HJCal.staleness) return '';
     var st = window.HJCal.staleness(meta);
+    if (st && st.blocked) return (window.HJFresh ? window.HJFresh.blockHtml(st, esc) : '<p class="cl-stale cl-blocked" id="home-stale" role="alert"><span class="cl-badge-old">' + esc(st.badge) + '</span></p>');
     if (!st || !st.warn) return '';
     return '<p class="cl-stale" id="home-stale">⚠ 자료가 최신이 아닐 수 있어요 — ' + esc(st.why) + '</p>';
   }
@@ -41,7 +46,13 @@
 
     var h = '<section class="hero home-today"><p class="kicker">' + esc(dayLabel) + '</p>';
     h += '<h1 class="hero-title">오늘 할 일</h1></section>';
-    h += staleHtml(meta, esc);
+    var stale = staleHtml(meta, esc);
+    var blocked = stale.indexOf('cl-blocked') >= 0;
+    h += stale;
+    if (blocked) {
+      el.innerHTML = h;
+      return;
+    }
     h += statusLine(status, esc);
     h += '<section class="card home-today-card" id="home-today">';
     if (!loaded) {

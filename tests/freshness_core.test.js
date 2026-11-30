@@ -57,3 +57,26 @@ test('오늘 날짜 경계(KST 자정)는 source_at 기준', () => {
   assert.equal(F.freshness(data, justAfter).usableToday, true);
   assert.ok(DAY > 0);
 });
+
+test('현황판 1시간 넘으면 fail-closed 차단', () => {
+  const now = Date.parse('2026-11-16T01:00:00Z'); // 10:00 KST
+  const fresh = F.failClosed({ refreshed_iso: '2026-11-16T09:30:00+09:00', refreshed_at: '2026-11-16 09:30' }, now, F.BOARD_MAX_MS);
+  assert.equal(fresh.blocked, false);
+  const stale = F.failClosed({ refreshed_at: '2026-11-16 08:50' }, now, F.BOARD_MAX_MS);
+  assert.equal(stale.blocked, true);
+  assert.equal(stale.badge, '옛날 자료(2026-11-16 08:50)');
+  assert.ok(F.blockHtml(stale).includes('cl-blocked'));
+  assert.ok(F.blockHtml(stale).includes('옛날 자료(2026-11-16 08:50)'));
+});
+
+test('포털 24시간 기준과 확인 불가', () => {
+  const now = Date.parse('2026-11-16T01:00:00Z');
+  const ok = F.failClosed({ generated_at: '2026-11-15 11:00' }, now, F.PORTAL_MAX_MS);
+  assert.equal(ok.blocked, false);
+  const late = F.failClosed({ generated_at: '2026-11-15 09:00' }, now, F.PORTAL_MAX_MS);
+  assert.equal(late.blocked, true);
+  const miss = F.failClosed({}, now, F.BOARD_MAX_MS);
+  assert.equal(miss.blocked, true);
+  assert.equal(F.beforeSpeak({}, now).speak, false);
+  assert.equal(F.beforeSpeak({}, now).message, '확인 불가');
+});

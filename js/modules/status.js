@@ -87,6 +87,10 @@
     var shown = tasks.filter(function (t) { return C.pass(t, view); });
     var late = tasks.filter(function (t) { return C.dueState(t.due, today, t.status).cls === 'late'; }).length;
     var soon = tasks.filter(function (t) { var c = C.dueState(t.due, today, t.status).cls; return c === 'soon' || c === 'today'; }).length;
+    if (st.blocked) {
+      el.innerHTML = (root.HJFresh ? root.HJFresh.blockHtml(st, esc) : '<div class="cl-stale cl-blocked" id="cl-stale" role="alert"><span class="cl-badge-old">' + esc(st.badge || '옛날 자료(시각 없음)') + '</span></div>');
+      return;
+    }
     var fresh = (root.HJFresh ? root.HJFresh.lineHtml(D.st, null, esc) : '<p class="fresh-line fresh-none" id="fresh-line">데이터 없음</p>');
     var html = fresh + (st.warn ? '<div class="cl-stale" id="cl-stale">⚠ 자료가 최신이 아닐 수 있어요 — ' + esc(st.why) + '</div>' : '') +
       '<section class="st-pin" id="st-pin"><h2>유진님이 하실 일 ' + pin.length + '개</h2><p class="cl-note" style="margin:0 0 6px">대기: PC · 대기: KORUS(회계 시스템) · 결재·상신 · 확인 필요 · 유진님 직접. 지연 먼저.</p>' +

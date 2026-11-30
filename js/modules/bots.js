@@ -214,6 +214,11 @@
     var B = root.HJBots, esc = api.esc, today = B.todayKST();
     var tasks = data.tasks || [];
     var c = B.counts(tasks), sec = B.sections(tasks, today), st = B.stale(data);
+    var fc = (root.HJFresh && root.HJFresh.failClosed) ? root.HJFresh.failClosed(data, Date.now(), root.HJFresh.BOARD_MAX_MS) : { blocked: false };
+    if (fc.blocked) {
+      el.innerHTML = '<div class="bs-head"><h1>봇 작업 현황</h1></div>' + root.HJFresh.blockHtml(fc, esc);
+      return;
+    }
     var list = B.sortTasks(B.filter(tasks, view), today, { confirmFirst: view.state === '대기(유진님 몫)' });
     var ys = B.yujinSplit(tasks);
     var ysSmall = '+추정 ' + ys.guess + (ys.bundle ? ' · 묶음 ' + ys.bundle : '');

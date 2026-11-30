@@ -41,7 +41,11 @@
     if (el.hidden) return;
     function paintStamp(meta) {
       var C = root.HJCal, s = C.staleness(meta);
-      el.className = s.warn ? 'warn' : '';
+      el.className = (s.blocked || s.warn) ? 'warn' : '';
+      if (s.blocked) {
+        el.innerHTML = '<span class="cl-badge-old">' + esc(s.badge || ('옛날 자료(' + ((meta && meta.refreshed_at) || '시각 없음') + ')')) + '</span>';
+        return;
+      }
       el.innerHTML = '<span>달력 자료 갱신 ' + esc(meta && meta.refreshed_at ? meta.refreshed_at : '-') + ' (KST)</span>' +
         (s.warn ? '<b>· ' + esc(s.why) + '</b>' : '');
     }
@@ -57,6 +61,7 @@
     '#hj-stamp{max-width:1120px;margin:0 auto;padding:6px 16px 0;font-size:12.8px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap}',
     '#hj-stamp[hidden]{display:none}#hj-stamp.warn{color:var(--no)}#hj-stamp.warn b{font-weight:700}',
     '.cl-stale{background:var(--nobg);color:var(--no);border-radius:14px;padding:12px 14px;font-weight:600;margin-bottom:12px}',
+    '.cl-badge-old{display:inline-block;background:#b42318;color:#fff;border-radius:999px;padding:4px 10px;font-weight:700;margin:0 0 8px}',
     '.cl-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cl-top h2{margin:0;font-size:22px;flex:1}',
     '.cl-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 4px}',
     '.cl-kpi div{background:var(--soft);border-radius:14px;padding:10px 12px}.cl-kpi b{display:block;font-size:22px}.cl-kpi span{font-size:12.8px;color:var(--muted)}',
@@ -159,6 +164,11 @@
     var soon = active.filter(function (e) { var c = C.dueState(e.date, today, e.status).cls; return c === 'soon' || c === 'today'; }).length;
     var yu = (D.st.tasks || []).filter(function (t) { return (t.yujin || []).length; }).length;
     var st = C.staleness(D.meta);
+    if (st.blocked) {
+      var blocked = (root.HJFresh ? root.HJFresh.blockHtml(st, esc) : '<div class="cl-stale cl-blocked" id="cl-stale" role="alert"><span class="cl-badge-old">' + esc(st.badge || '옛날 자료(시각 없음)') + '</span></div>');
+      el.innerHTML = '<section class="card">' + blocked + '</section>';
+      return;
+    }
     var p = view.cur.split('-'), y = +p[0], m = +p[1];
     var byDay = {};
     /* 기간 일정(date~end, 14일 이하, 긴 학기 기간 등은 첫날만)은 걸친 모든 날에 띠로 그려요 */

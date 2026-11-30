@@ -29,7 +29,7 @@ class HomeToday(unittest.TestCase):
         self.assertIn('HJFresh', read('js', 'modules', 'home.js'))
         i = read('index.html')
         self.assertIn('js/home-core.js?v=1', i)
-        self.assertIn('js/freshness.js?v=3', i)
+        self.assertIn('js/freshness.js?v=4', i)
         self.assertIn('js/calendar-core.js?v=1', i)
 
 
@@ -71,10 +71,10 @@ class OneMenu(unittest.TestCase):
     def test_cache_v98(self):
         sw = read('sw.js')
         i = read('index.html')
-        self.assertIn("var CACHE = 'hj-v101';", sw)
+        self.assertIn("var CACHE = 'hj-v102';", sw)
         self.assertIn('css/app.css?v=40', i)
         self.assertIn('./css/app.css?v=40', sw)
-        self.assertIn("var CACHE = 'hj-v101';", sw)
+        self.assertIn("var CACHE = 'hj-v102';", sw)
 
 
 class NoExampleData(unittest.TestCase):
