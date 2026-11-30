@@ -41,7 +41,11 @@ def read_table(path):
     if i >= 0:
         try:
             d, _ = json.JSONDecoder().raw_decode(t[i:])
-            content = d['ranges'][0]['content'] if 'ranges' in d else d['content']
+            if 'ranges' in d:  # 261130 SSOT: 정본 「업무」 탭은 구간 나눠 읽음 → 같은 탭 구간을 순서대로 이어 붙임
+                first = d['ranges'][0].get('sheet')
+                content = '\n'.join(r['content'] for r in d['ranges'] if r.get('sheet') == first and r.get('content'))
+            else:
+                content = d['content']
             return list(csv.reader(io.StringIO(content)))
         except (ValueError, KeyError, IndexError):
             pass
@@ -95,14 +99,18 @@ def col(head, *names):
     return -1
 
 
+# 261130 SSOT: 정본 표준 상태값(할일·진행) → 화면이 쓰던 옛 표기. 다른 값은 그대로.
+LEGACY_STATUS = {'할일': '할 일', '진행': '진행 중'}
+
+
 def parse_tasks(rows, year):
     if not rows:
         raise ValueError('빈 표')
     head = [h.strip() for h in rows[0]]
     c = {k: col(head, *v) for k, v in {
-        'id': ('ID', 'T번호', '번호'), 'title': ('업무명', '업무 이름', '업무'), 'area': ('분류', '업무 분야', '구분'),
-        'status': ('상태',), 'due': ('마감일', '마감'), 'bot': ('담당 1봇', '담당1봇'), 'next': ('다음 행동',),
-        'who': ('담당·상대',), 'basis': ('근거',)}.items()}
+        'id': ('ID', 'T번호', '번호', '건번호'), 'title': ('업무명', '업무 이름', '업무'), 'area': ('분류', '업무 분야', '구분', '유형'),
+        'status': ('상태',), 'due': ('마감일', '마감'), 'bot': ('담당 1봇', '담당1봇', '담당봇'), 'next': ('다음 행동', '다음행동'),
+        'who': ('담당·상대', '담당'), 'basis': ('근거',)}.items()}
     for k in ('id', 'title', 'status', 'due'):
         if c[k] < 0:
             raise ValueError('필수 열 없음: ' + k)
@@ -112,7 +120,7 @@ def parse_tasks(rows, year):
         tid = g(r, 'id')
         if not re.match(r'^T\d{2,4}$', tid):
             continue
-        raw.append({'t': tid, 'title': g(r, 'title'), 'area': g(r, 'area') or '기타', 'status': g(r, 'status') or '할 일',
+        raw.append({'t': tid, 'title': g(r, 'title'), 'area': g(r, 'area') or '기타', 'status': LEGACY_STATUS.get(g(r, 'status'), g(r, 'status')) or '할 일',
                     'due_raw': g(r, 'due'), 'bot': g(r, 'bot'), 'next': g(r, 'next'), 'who': g(r, 'who'), 'basis': g(r, 'basis')})
     return raw
 
