@@ -53,8 +53,17 @@ test('거르기', () => {
 });
 test('오래됨·실패 경고', () => {
   const now = Date.parse('2026-10-22T12:00+09:00');
-  assert.equal(C.staleness({ refreshed_iso: '2026-10-22T09:00+09:00', last_try_ok: true }, now).warn, false);
-  assert.equal(C.staleness({ refreshed_iso: '2026-10-21T11:00+09:00', last_try_ok: true }, now).warn, true);
-  assert.equal(C.staleness({ refreshed_iso: '2026-10-22T09:00+09:00', last_try_ok: false, last_try: 'x', refreshed_at: 'y' }, now).warn, true);
+  // 3시간 전: 현황판 1시간 기준이라 경고·차단
+  const mid = C.staleness({ refreshed_iso: '2026-10-22T09:00+09:00', last_try_ok: true, refreshed_at: '2026-10-22 09:00' }, now);
+  assert.equal(mid.warn, true);
+  assert.equal(mid.blocked, true);
+  assert.ok(String(mid.badge).includes('옛날 자료'));
+  assert.equal(C.staleness({ refreshed_iso: '2026-10-21T11:00+09:00', last_try_ok: true, refreshed_at: '2026-10-21 11:00' }, now).warn, true);
+  assert.equal(C.staleness({ refreshed_iso: '2026-10-21T11:00+09:00', last_try_ok: true }, now).blocked, true);
+  // 30분 전: 차단 아님. 마지막 시도 실패면 경고만
+  const freshFail = C.staleness({ refreshed_iso: '2026-10-22T11:30+09:00', last_try_ok: false, last_try: 'x', refreshed_at: 'y' }, now);
+  assert.equal(freshFail.warn, true);
+  assert.equal(freshFail.blocked, false);
   assert.equal(C.staleness(null, now).warn, true);
+  assert.equal(C.staleness(null, now).blocked, true);
 });

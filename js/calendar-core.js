@@ -46,14 +46,21 @@
     if (!f.showDone && isDone(x.status)) return false;
     return true;
   }
-  /* 갱신 상태: 실패·24시간 넘음 → 경고 */
+  /* 갱신 상태: 현황판 1시간 넘음 → 표시 차단(fail-closed). 실패만 있고 시각이 아직 기준 안이면 경고. */
   function staleness(meta, nowMs) {
-    if (!meta || !meta.refreshed_iso) return { warn: true, why: '갱신 기록이 없어요' };
+    var boardH = (meta && (meta.board_max_hours || meta.stale_hours)) || 1;
+    function badge(last) { return '옛날 자료(' + (last || '시각 없음') + ')'; }
+    if (!meta || !meta.refreshed_iso) {
+      return { warn: true, blocked: true, why: '갱신 기록이 없어요', badge: badge('시각 없음'), message: '원문 시각을 확인할 수 없어 확인 불가.' };
+    }
     var age = ((nowMs == null ? Date.now() : nowMs) - Date.parse(meta.refreshed_iso)) / 3600000;
-    var lim = meta.stale_hours || 24;
-    if (meta.last_try_ok === false) return { warn: true, why: '마지막 갱신(' + meta.last_try + ')이 실패했어요. 보이는 자료는 ' + meta.refreshed_at + ' 것이에요.', age: age };
-    if (age > lim) return { warn: true, why: Math.floor(age) + '시간 넘게 갱신이 안 됐어요(' + lim + '시간 기준).', age: age };
-    return { warn: false, age: age };
+    var last = meta.refreshed_at || meta.refreshed_iso;
+    if (age > boardH) {
+      return { warn: true, blocked: true, why: Math.floor(age) + '시간 넘게 갱신이 안 됐어요(' + boardH + '시간 기준).',
+        age: age, badge: badge(last), message: '자료가 기준 시간을 넘어 표시를 막았습니다. ' + badge(last) };
+    }
+    if (meta.last_try_ok === false) return { warn: true, blocked: false, why: '마지막 갱신(' + meta.last_try + ')이 실패했어요. 보이는 자료는 ' + meta.refreshed_at + ' 것이에요.', age: age, badge: '' };
+    return { warn: false, blocked: false, age: age, badge: '' };
   }
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   function md(s) { var p = String(s).split('-'); return (+p[1]) + '.' + (+p[2]) + '.(' + WD[weekday(s)] + ')'; }
