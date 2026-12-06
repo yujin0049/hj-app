@@ -43,3 +43,5 @@
 - After install/`detect`, waive **only** rules that fire on intentional brand surfaces (e.g. Soft Glow `dark-glow` on poster paths).
 - Brand blues / deep plum may trip anti-purple detectors — treat as in-palette when they match the TEMPERING table; do not blanket-ignore before evidence.
 - Soft Glow chromatic halos on navy posters may trip `dark-glow` — waive with reason on those files only.
+
+<!-- 가드 시험: 무관한 한 줄 -->
