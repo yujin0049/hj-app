@@ -34,7 +34,7 @@ SLOTS = (
     {'id': 'pay', 'label': '지급내역표', 'kind': 'clean', 'keys': ('지급내역표', '지급내역', '지급조서')},
     {'id': 'idcard', 'label': '신분증', 'kind': 'fit', 'keys': ('신분증', '주민등록증', 'idcard')},
     {'id': 'employ', 'label': '재직증명서', 'kind': 'fit', 'keys': ('재직증명서', '재직증명', 'employment')},
-    {'id': 'bank', 'label': '통장사본', 'kind': 'fit', 'keys': ('통장사본', '통장', 'bankbook')},
+    {'id': 'bank', 'label': '통장사본', 'kind': 'fit', 'keys': ('bankbook',)},
 )
 IMAGE_EXT = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'}
 TEXT_EXT = {'.txt', '.csv', '.md', '.html', '.htm'}
