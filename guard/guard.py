@@ -54,6 +54,8 @@ FIX_APPROVE = ('고치는 법: 가드·레지스트리·핵심 E2E 를 바꾸려
 
 
 def sh(*args, check=True) -> str:
+    if args and args[0] == 'git':
+        args = ('git', '-c', 'core.quotepath=off') + tuple(args[1:])  # 한글 파일 이름을 \354… 로 바꾸지 않게
     p = subprocess.run(list(args), cwd=ROOT, capture_output=True, text=True)
     if check and p.returncode != 0:
         raise SystemExit(f'명령 실패: {" ".join(args)}\n{p.stderr}')
