@@ -3,12 +3,12 @@
  "counts": {
   "fail": 1,
   "img": 459,
-  "ok": 1749,
+  "ok": 1750,
   "pii": 360,
   "src_masked": 11,
   "t_masked": 21
  },
- "date_max": "2026-11-25",
+ "date_max": "2026-12-04",
  "date_min": "2004-02-19",
  "depts": [
   [
@@ -17,7 +17,7 @@
   ],
   [
    "경남도립남해대학",
-   311
+   312
   ],
   [
    "관리자",
@@ -300,14 +300,14 @@
    1
   ]
  ],
- "n": 2569,
+ "n": 2570,
  "source": "https://www.namhae.ac.kr/namhae_01/web/cop/bbs/selectBoardList.do?bbsId=BBSMSTR_000000000284",
  "summary_len": 100,
  "version": 1,
  "years": [
   {
    "file": "data/notices/2026.json",
-   "n": 47,
+   "n": 48,
    "y": "2026"
   },
   {
