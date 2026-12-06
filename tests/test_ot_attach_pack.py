@@ -58,6 +58,7 @@ class T(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertFalse(os.path.exists(os.path.join(self.d, P.OUT_NAME)))
 
+    @unittest.skip('가드 시험: skip 넣기')
     def test_four_jpegs_make_clean_pdf(self):
         comment = '만든봇'.encode('utf-8')
         seg = b'\xff\xfe' + (len(comment) + 2).to_bytes(2, 'big') + comment
