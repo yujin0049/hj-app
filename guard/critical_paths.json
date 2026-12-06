@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "repo": "yujin0049/hj-app",
+  "about": "행정 업무 연습장 중 원인행위 붙임 핵심 경로. 이 파일·guard/·핵심 E2E(tests/critical/)를 바꾸면 PR 라벨 guard-approved 가 있어야 CI 통과. 원인행위생성기 본체(서류 묶음 전체 생성기)는 이 저장소에 없음(업무PC·박스 사본만).",
+  "full_run_globs": ["guard/**", ".github/workflows/guard.yml", "tests/critical/_browser.js"],
+  "protected_globs": ["guard/**", ".github/workflows/guard.yml", "tests/critical/**"],
+  "prepare": [],
+  "paths": [
+    {
+      "id": "cause-attach-screen",
+      "name": "원인행위 종류별 붙임 화면",
+      "entry": "홈/왼쪽 메뉴 「원인행위 붙임」 → #/ot-attach → 원인행위 종류 고르기",
+      "state_changes": ["화면 표시만(고른 종류·단계는 화면 상태)", "자료 = data/cause_attach_types.json"],
+      "owner_globs": ["index.html", "js/app.js", "js/registry.js", "js/modules/ot-attach.js", "js/modules/more.js", "data/cause_attach_types.json", "css/**", "sw.js"],
+      "e2e": {"file": "tests/critical/cause_attach_screen.e2e.test.js", "cmd": ["node", "--test", "tests/critical/cause_attach_screen.e2e.test.js"]},
+      "existing_tests": [
+        {"file": "tests/test_cause_attach.py", "cmd": ["python3", "-m", "unittest", "tests.test_cause_attach"]},
+        {"file": "tests/test_ot_attach_home.py", "cmd": ["python3", "-m", "unittest", "tests.test_ot_attach_home"]}
+      ],
+      "gaps": ["출장(여비) 단계 칩(data-stage) 누르기는 E2E 없음", "모바일 폭 화면 E2E 없음"]
+    },
+    {
+      "id": "ot-attach-browser-pdf",
+      "name": "브라우저에서 폴더 골라 원인행위 붙임 PDF 만들기",
+      "entry": "#/ot-attach → 「원인행위 붙임 만들기」(폴더) 또는 「파일만 고르기」 → 칸 확인 → PDF 받기",
+      "state_changes": ["내려받는 PDF 1개(2026-10_시간외근무수당_원인행위붙임.pdf)", "빠진 칸이 있으면 PDF 없음·목록만"],
+      "owner_globs": ["js/otattach-core.js", "js/modules/ot-attach.js", "js/vendor/pdf-lib.min.js"],
+      "e2e": {"file": "tests/critical/ot_attach_browser_pdf.e2e.test.js", "cmd": ["node", "--test", "tests/critical/ot_attach_browser_pdf.e2e.test.js"]},
+      "existing_tests": [
+        {"file": "tests/otattach_core.test.js", "cmd": ["node", "--test", "tests/otattach_core.test.js"]}
+      ],
+      "gaps": ["실제 파일 고르기 창(webkitdirectory)은 헤드리스로 못 열어 코어까지만 E2E"]
+    },
+    {
+      "id": "ot-attach-pack-cli",
+      "name": "업무 PC 원클릭(bat) → 파이썬 생성기로 붙임 PDF",
+      "entry": "tools/원인행위_붙임_원클릭.bat → python tools/ot_attach_pack.py --src 서류폴더",
+      "state_changes": ["서류 폴더에 PDF 1개 생성", "빠진 칸이 있으면 PDF 없음·종료코드 2"],
+      "owner_globs": ["tools/ot_attach_pack.py", "tools/원인행위_붙임_원클릭.bat"],
+      "e2e": {"file": "tests/critical/test_e2e_ot_attach_pack.py", "cmd": ["python3", "tests/critical/test_e2e_ot_attach_pack.py"]},
+      "existing_tests": [
+        {"file": "tests/test_ot_attach_pack.py", "cmd": ["python3", "-m", "unittest", "tests.test_ot_attach_pack"]}
+      ],
+      "gaps": ["지급내역표가 글자 파일(csv·txt)일 때는 글꼴(wqy)·ffmpeg 가 있어야 해서 CI 에만 있음(박스엔 글꼴 없음)", "Windows(.bat·PowerShell) 경로는 CI 에서 못 돌림"]
+    }
+  ]
+}

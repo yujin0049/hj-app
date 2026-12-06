@@ -1,0 +1,48 @@
+# 핵심 경로 가드(깨짐 방지). 레지스트리 = guard/critical_paths.json, 규칙 = AGENTS.md 「핵심 경로 가드」.
+# PR: lint(skip·끄는 주석·우회 플래그·승인 없는 가드 변경) → 개인정보 검사 → 바뀐 파일과 관련된 핵심 경로 E2E + 기존 시험만.
+# main push·수동 실행: 전체. 키·새 secret 없음. 승인 표시 = PR 라벨 guard-approved(라벨에서만 GUARD_APPROVED 를 만듦). 배포 안 함.
+name: guard
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: guard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_REF: ${{ github.base_ref }}
+      GUARD_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'guard-approved') && '1' || '0' }}
+      HJ_PII_QLIST: /tmp/pii_qlist.md
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 글꼴·ffmpeg(붙임 PDF 생성기용)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-wqy-microhei ffmpeg >/dev/null
+      - name: 가드 검사(lint)
+        run: |
+          set -euo pipefail
+          if [ -n "$BASE_REF" ]; then python3 guard/guard.py lint --base "origin/$BASE_REF"; else python3 guard/guard.py lint; fi
+      - name: 개인정보 검사(pii_baseline · 새 낱말이면 실패)
+        run: |
+          set -euo pipefail
+          python3 pii_baseline.py
+      - name: 관련 핵심 경로 시험
+        run: |
+          set -euo pipefail
+          if [ -n "$BASE_REF" ]; then python3 guard/guard.py run --base "origin/$BASE_REF"; else python3 guard/guard.py run --all; fi
