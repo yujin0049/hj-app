@@ -79,8 +79,12 @@ def contact_hit(s):
     return bool(MASK in s or PHONE.search(s) or RRN.search(s) or RRN_BARE.search(s) or EMAIL.search(s) or _account_hit(s))
 
 
+# 학생회 선거 결과: 「기호 N번 (이름, 이름)」 — 당선자 이름 두 개가 괄호 안에 나란히 오는 꼴
+ELECTED_PAIR = re.compile(r'기호\s*\d+\s*번\s*[\(\[]\s*[가-힣]{2,4}\s*[,，·]\s*[가-힣]{2,4}')
+
+
 def body_private(body):
-    """요약을 빼야 하는 글인지: 연락처·주민번호·계좌·가림 자리·학생 실명 꼴(「성명: 이름」·「이름 학생/씨」)."""
+    """요약을 빼야 하는 글인지: 연락처·주민번호·계좌·가림 자리·학생 실명 꼴(「성명: 이름」·「이름 학생/씨」)·선거 당선자 이름 꼴(「기호 N번 (이름, 이름)」)."""
     if contact_hit(body):
         return True
     for m in NAME_LABEL.finditer(body):
@@ -91,6 +95,8 @@ def body_private(body):
         n = m.group(0)[:3]
         if n[0] in SURNAMES and n not in NOT_NAME:
             return True
+    if ELECTED_PAIR.search(body):   # 선거 결과 글 「기호 1번 (이름, 이름)」 꼴 = 당선자 실명
+        return True
     return False
 
 
@@ -142,12 +148,31 @@ def load_src(src):
     return posts, arts
 
 
+def superseded_ids(posts):
+    """같은 게시판 번호가 다른 nttId 로 다시 올라온 경우(옛 글은 게시판에서 내려감) 옛 글의 nttId 를 돌려줌.
+    남길 글 = 작성일이 가장 늦은 것, 같으면 nttId 가 큰 것. 번호 없는 글(공지 고정 등)은 보지 않음."""
+    by_no = {}
+    for p in posts:
+        no, nid = p.get('번호'), str(p.get('nttId') or '')
+        if not isinstance(no, int) or not nid:
+            continue
+        by_no.setdefault(no, {})[nid] = str(p.get('작성일') or '')
+    drop = set()
+    for no, ids in by_no.items():
+        if len(ids) < 2:
+            continue
+        keep = max(ids, key=lambda i: (ids[i], int(i) if i.isdigit() else -1, i))
+        drop |= set(ids) - {keep}
+    return drop
+
+
 def build(posts, arts):
     seen, rows = set(), []
     cnt = {'pii': 0, 'img': 0, 'fail': 0, 'ok': 0, 't_masked': 0, 'src_masked': 0}
+    drop = superseded_ids(posts)
     for p in posts:
         nid = str(p.get('nttId') or '')
-        if not nid or nid in seen:
+        if not nid or nid in seen or nid in drop:
             continue
         seen.add(nid)
         a = arts.get(nid) or {}

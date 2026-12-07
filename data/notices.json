@@ -2,13 +2,13 @@
  "article_url": "https://www.namhae.ac.kr/namhae_01/web/cop/bbs/selectBoardArticle.do?bbsId=BBSMSTR_000000000284&nttId=",
  "counts": {
   "fail": 1,
-  "img": 459,
+  "img": 460,
   "ok": 1750,
-  "pii": 360,
+  "pii": 362,
   "src_masked": 11,
   "t_masked": 21
  },
- "date_max": "2026-12-04",
+ "date_max": "2026-12-07",
  "date_min": "2004-02-19",
  "depts": [
   [
@@ -17,7 +17,7 @@
   ],
   [
    "경남도립남해대학",
-   312
+   311
   ],
   [
    "관리자",
@@ -84,12 +84,12 @@
    21
   ],
   [
-   "창업교육보육센터",
+   "대학운영처",
    20
   ],
   [
-   "대학운영처",
-   17
+   "창업교육보육센터",
+   20
   ],
   [
    "기숙사",
@@ -193,6 +193,10 @@
   ],
   [
    "국립창원대 남해캠퍼스",
+   1
+  ],
+  [
+   "국립창원대학교 남해캠퍼스",
    1
   ],
   [
@@ -300,14 +304,14 @@
    1
   ]
  ],
- "n": 2570,
+ "n": 2573,
  "source": "https://www.namhae.ac.kr/namhae_01/web/cop/bbs/selectBoardList.do?bbsId=BBSMSTR_000000000284",
  "summary_len": 100,
  "version": 1,
  "years": [
   {
    "file": "data/notices/2026.json",
-   "n": 48,
+   "n": 51,
    "y": "2026"
   },
   {
