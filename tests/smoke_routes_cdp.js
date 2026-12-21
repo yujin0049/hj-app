@@ -30,8 +30,13 @@ function startServer() {
       const u = new URL(req.url, 'http://127.0.0.1');
       let rel = decodeURIComponent(u.pathname);
       if (rel === '/') rel = '/index.html';
-      const fp = path.normalize(path.join(ROOT, rel));
+      let fp = path.normalize(path.join(ROOT, rel));
       if (!fp.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
+      try {
+        if (fs.existsSync(fp) && fs.statSync(fp).isDirectory()) {
+          fp = path.join(fp, 'index.html');
+        }
+      } catch (e) { /* fall through to readFile */ }
       fs.readFile(fp, (err, buf) => {
         if (err) { res.writeHead(404); res.end('no'); return; }
         res.writeHead(200, { 'Content-Type': mime(fp), 'Cache-Control': 'no-store' });
@@ -137,6 +142,15 @@ const STANDALONE = [
       return ev.result.value;
     }
 
+    const STANDALONE_EXPECT = {
+      '/3d/index.html': { path: '/3d/index.html' },
+      '/3d/v01/index.html': { path: '/3d/v01/index.html' },
+      '/trainer3d.html': { path: '/trainer3d.html' },
+      '/motion-poster.html': { path: '/motion-poster.html' },
+      '/public/motion-poster/': { path: '/motion-poster.html' },
+      '/banner/': { path: '/index.html', hash: '#/banner' }
+    };
+
     for (const hash of hashes()) {
       const url = 'http://127.0.0.1:' + port + '/index.html' + hash;
       await send('Page.navigate', { url });
@@ -149,6 +163,8 @@ const STANDALONE = [
           const text = view ? view.innerText : '';
           const html = view ? view.innerHTML : '';
           return {
+            hash: location.hash,
+            readyState: document.readyState,
             ready: !!(view && html && html.indexOf('불러오는 중') < 0 && tabs >= 5),
             tabs,
             crash: text.indexOf('화면을 열지 못했어요') >= 0 || text.indexOf('화면 파일을 불러오지 못했어요') >= 0,
@@ -156,25 +172,32 @@ const STANDALONE = [
             title: (document.getElementById('title') || {}).textContent || ''
           };
         })()`);
-        if (snap && snap.ready) break;
+        if (snap && snap.hash === hash && snap.readyState === 'complete' && snap.ready) break;
         await new Promise((r) => setTimeout(r, 150));
       }
-      if (!snap || !snap.ready || snap.crash || snap.empty || snap.tabs < 5) {
+      if (!snap || snap.hash !== hash || !snap.ready || snap.crash || snap.empty || snap.tabs < 5) {
         fails.push({ hash, snap });
       }
     }
 
     for (const p of STANDALONE) {
       const url = 'http://127.0.0.1:' + port + p;
+      const expect = STANDALONE_EXPECT[p] || { path: p };
       await send('Page.navigate', { url });
       const t0 = Date.now();
       let snap = null;
       while (Date.now() - t0 < 10000) {
-        snap = await evalExpr(`({ href: location.href, title: document.title, text: (document.body && document.body.innerText || '').slice(0, 80), len: (document.body && document.body.innerHTML || '').length })`);
-        if (snap && snap.len > 40) break;
+        snap = await evalExpr(`({ href: location.href, path: location.pathname, hash: location.hash, readyState: document.readyState, title: document.title, text: (document.body && document.body.innerText || '').slice(0, 80), len: (document.body && document.body.innerHTML || '').length })`);
+        const pathOk = snap && snap.path === expect.path;
+        const hashOk = !expect.hash || (snap && snap.hash === expect.hash);
+        if (snap && snap.readyState === 'complete' && pathOk && hashOk && snap.len > 40 && snap.text !== 'no') break;
         await new Promise((r) => setTimeout(r, 150));
       }
-      if (!snap || snap.len < 40) fails.push({ path: p, snap });
+      const pathOk = snap && snap.path === expect.path;
+      const hashOk = !expect.hash || (snap && snap.hash === expect.hash);
+      if (!snap || snap.readyState !== 'complete' || !pathOk || !hashOk || snap.len < 40 || snap.text === 'no') {
+        fails.push({ path: p, expect, snap });
+      }
     }
 
     ws.close();
