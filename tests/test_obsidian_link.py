@@ -3,10 +3,12 @@
 앱은 제목으로 검색 링크를 만듦: obsidian://search?vault=%EC%98%B5%EC%8B%9C%EB%94%94%EC%96%B8&query=<노트 제목>
 obsidian_url()(경로 → open 링크) 자체는 볼트 안에서 쓰는 도구라 그대로 시험함.
 실행: python -m unittest tests/test_obsidian_link.py -v"""
-import http.server, json, os, shutil, subprocess, sys, tempfile, threading, unittest, urllib.parse
+import http.server, json, os, shutil, sys, tempfile, threading, unittest, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from chrome_dump import dump_dom
 import link_sources as L
 
 VAULT_Q = 'vault=%EC%98%B5%EC%8B%9C%EB%94%94%EC%96%B8'
@@ -80,15 +82,11 @@ class T화면(unittest.TestCase):
                 pass
         srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        prof = tempfile.mkdtemp()
         try:
             url = 'http://127.0.0.1:%d/#/study/rule/g8' % srv.server_address[1]
-            out = subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + prof,
-                                  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--virtual-time-budget=6000',
-                                  '--dump-dom', url], capture_output=True, timeout=90).stdout.decode('utf-8', 'replace')
+            out = dump_dom(CHROME, url, extra=['--virtual-time-budget=6000'], timeout=25)
         finally:
             srv.shutdown()
-            shutil.rmtree(prof, ignore_errors=True)
         want = ('obsidian://search?' + VAULT_Q + '&query=' + urllib.parse.quote(SRC['cards']['regulations:g8']['path'], safe="-_.!~*'()")).replace('&', '&amp;')
         self.assertIn('href="%s">옵시디언에서 열기' % want, out)
 

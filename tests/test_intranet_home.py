@@ -33,9 +33,9 @@ class IntranetHome(unittest.TestCase):
         self.assertLess(i.index('js/botstatus-core.js'), i.index('js/homeboard-core.js'))
         self.assertIn('js/intranet-nav.js', i)
         sw = read('sw.js')
-        self.assertIn("var CACHE = 'hj-v101';", sw)
-        self.assertIn('./css/app.css?v=40', sw)
-        self.assertIn('css/app.css?v=40', i)
+        self.assertIn("var CACHE = 'hj-v103';", sw)
+        self.assertIn('./css/app.css?v=41', sw)
+        self.assertIn('css/app.css?v=41', i)
         # 새 모듈도 미리받기 목록에(오프라인에서 메뉴·현황판 유지), index 와 같은 버전
         for m in re.findall(r'src="(js/(?:homeboard-core|aiflow-core|intranet-nav)\.js\?v=\d+)"', i):
             self.assertIn("'./" + m + "'", sw)

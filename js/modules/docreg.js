@@ -69,11 +69,6 @@
     var c = (data.cats || []).filter(function (x) { return x.id === id; })[0];
     return c ? c.name : id;
   }
-  function subName(id) {
-    var out = id;
-    (data.cats || []).forEach(function (c) { (c.subs || []).forEach(function (s) { if (s.id === id) out = s.name; }); });
-    return out;
-  }
   function quizHash(o) {
     var p = [];
     ['cat', 'type', 'mode'].forEach(function (k) { if (o[k]) p.push(k + '=' + encodeURIComponent(o[k])); });

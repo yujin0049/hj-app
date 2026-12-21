@@ -2,7 +2,9 @@
 - data/reg_docs.json 이 가리키는 공개 사본(docs/regs/)이 있고, 볼트 원본 노트 경로가 맞는지
 - 공개 사본에 실명이 없고 실무 기준은 「담당 선생님 구두 안내」 + 3,000만원 경계와 다르다는 메모
 - 크롬에서 카드의 「보기」 두 개를 누르면 원문이 앱 안에서 열리는지(tests/harness/reg_docs.html)"""
-import http.server, json, os, re, shutil, subprocess, tempfile, threading, unittest
+import http.server, json, os, re, shutil, sys, tempfile, threading, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from chrome_dump import dump_dom
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 with open(os.path.join(ROOT, 'data', 'reg_docs.json'), encoding='utf-8') as f:
@@ -64,13 +66,8 @@ def serve():
 
 
 def chrome(url, extra):
-    prof = tempfile.mkdtemp()
-    try:
-        return subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--no-first-run', '--no-sandbox', '--user-data-dir=' + prof,
-                               '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--virtual-time-budget=8000'] + extra + [url],
-                              capture_output=True, timeout=90).stdout.decode('utf-8', 'replace')
-    finally:
-        shutil.rmtree(prof, ignore_errors=True)
+    extra = [x for x in (extra or []) if x != '--dump-dom']
+    return dump_dom(CHROME, url, extra=['--virtual-time-budget=8000'] + extra, timeout=25)
 
 
 @unittest.skipUnless(CHROME, '크롬 없음')

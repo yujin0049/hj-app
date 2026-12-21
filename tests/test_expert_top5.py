@@ -71,10 +71,10 @@ class OneMenu(unittest.TestCase):
     def test_cache_v98(self):
         sw = read('sw.js')
         i = read('index.html')
-        self.assertIn("var CACHE = 'hj-v102';", sw)
-        self.assertIn('css/app.css?v=40', i)
-        self.assertIn('./css/app.css?v=40', sw)
-        self.assertIn("var CACHE = 'hj-v102';", sw)
+        self.assertIn("var CACHE = 'hj-v103';", sw)
+        self.assertIn('css/app.css?v=41', i)
+        self.assertIn('./css/app.css?v=41', sw)
+        self.assertIn("var CACHE = 'hj-v103';", sw)
 
 
 class NoExampleData(unittest.TestCase):
