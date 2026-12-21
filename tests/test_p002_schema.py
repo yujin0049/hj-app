@@ -80,7 +80,7 @@ class TP002Schema(unittest.TestCase):
         self.assertIn('go-force', STUDY)
         self.assertIn('wrong/anki', PRAC)
         self.assertRegex(SW, r"CACHE = 'hj-v\d+'")
-        self.assertIn('app.js?v=33', SW)
+        self.assertIn('app.js?v=58', SW)
 
 
 if __name__ == '__main__':

@@ -185,7 +185,7 @@ def main(argv=None):
                 print('--save-words 는 --note 이유가 있어야 해요')
                 return 2
             return save_words(a.baseline, files, names, a.save_words, a.note)
-        word_keys = load_word_keys(a.baseline)   # 한 번만 읽음
+        # word_keys 는 위에서 이미 읽음. 실행당 한 번만.
         for rel, (typ, b64) in files.items():
             if not re.search(r'text|json|javascript|svg|xml', typ):
                 continue

@@ -47,7 +47,6 @@
     return x;
   }
   function shortTitle(s) { return clip(scrub(s), TITLE_MAX) || '제목 미기재'; }
-  function pad(n) { return String(n).padStart(2, '0'); }
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   /* 'YYYY-MM-DD HH:MM' 또는 'YYYY-MM-DD' → { text: '10.22.(목) 15:09', ms } (KST 글자 그대로). 모양이 다르면 빈칸 */
   function at(s) {
