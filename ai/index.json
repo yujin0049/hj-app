@@ -280,6 +280,11 @@
    "visibility": "비공개"
   },
   {
+   "id": "opc-note",
+   "title": "AI 1인 스타트업(OPC) 노트",
+   "visibility": "비공개"
+  },
+  {
    "id": "check",
    "title": "확인 필요",
    "visibility": "비공개"

@@ -203,7 +203,12 @@ const MEASURE = `(() => {
     let ready = false;
     while (Date.now() - t0 < 20000) {
       const ev = await send('Runtime.evaluate', { expression: "!!document.querySelector('#sm-text') && document.querySelectorAll('.sm-node').length>=16", returnByValue: true });
-      if (ev && ev.result && ev.result.value) { ready = true; break; }
+      if (ev && ev.result && ev.result.value) {
+        /* 첫 방문 서비스워커가 화면을 한 번 다시 그리므로, 잠깐 뒤에도 남아 있을 때만 잰다 */
+        await new Promise((r) => setTimeout(r, 700));
+        const again = await send('Runtime.evaluate', { expression: "!!document.querySelector('#sm-text') && document.querySelectorAll('.sm-node').length>=16", returnByValue: true });
+        if (again && again.result && again.result.value) { ready = true; break; }
+      }
       await new Promise((r) => setTimeout(r, 200));
     }
     if (!ready) throw new Error('skill-map did not render');
