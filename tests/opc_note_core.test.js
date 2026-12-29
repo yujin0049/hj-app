@@ -129,6 +129,13 @@ test('깨진 가져오기는 던지지 않고 실패로 돌린다', () => {
   assert.equal(ok.cards[0].sources[0].url, 'https://example.invalid');
 });
 
+test('같은 카테고리 이름은 다시 넣지 않는다', () => {
+  let st = C.load(mem());
+  const n = st.categories.length;
+  st = C.addCategory(st, '①딥시크 오픈소스');
+  assert.equal(st.categories.length, n);
+});
+
 test('constructor 같은 id도 새 카드로 가져온다', () => {
   const st = C.load(mem());
   const incoming = {

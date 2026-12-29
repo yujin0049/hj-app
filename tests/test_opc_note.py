@@ -37,6 +37,16 @@ class OpcNote(unittest.TestCase):
         self.assertNotIn('sk-', blob)
         self.assertIn("confirm('이 카드를 지울까요?')", read('js', 'modules', 'opc-note.js'))
         self.assertIn('localStorage', read('js', 'modules', 'opc-note.js'))
+        ui = read('js', 'modules', 'opc-note.js')
+        self.assertIn('stillHere(el, api, seq)', ui)
+        self.assertIn("api.route().parts[1]", ui)
+        self.assertIn("editHref(b.getAttribute('data-edit'))", ui)
+        self.assertIn("file.value = ''", ui)
+        self.assertIn('이미 있는 카테고리예요.', ui)
+        self.assertIn('api.go(listHref())', ui)
+        self.assertIn("dateOk ? 'date' : 'text'", ui)
+        self.assertIn('분류 없음', ui)
+        self.assertIn('saved.ok', ui)
 
     def test_core_unit(self):
         r = subprocess.run(
