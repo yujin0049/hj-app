@@ -33,7 +33,7 @@
     if (root.HJOpcNote) return Promise.resolve(root.HJOpcNote);
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
-      s.src = new URL('js/opc-note-core.js?v=1', document.baseURI).href;
+      s.src = new URL('js/opc-note-core.js?v=2', document.baseURI).href;
       s.onload = function () { res(root.HJOpcNote); };
       s.onerror = function () { rej(new Error('js/opc-note-core.js')); };
       document.body.appendChild(s);
@@ -362,6 +362,11 @@
       var saved = writeState(C.upsertCard(readState(), item));
       if (!saved.ok) { api.toast('이 기기에 저장하지 못했어요.'); return; }
       api.toast('저장했어요.');
+      if (!card.id) {
+        listFilter = { q: '', cat: '' };
+        api.go('#/opc-note');
+        return;
+      }
       api.go(listHref());
     };
     var del = el.querySelector('#del');

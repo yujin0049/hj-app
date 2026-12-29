@@ -19,9 +19,11 @@ class OpcNote(unittest.TestCase):
         self.assertIn("tabOf: 'more'", reg)
         self.assertTrue(os.path.isfile(os.path.join(R, 'js', 'modules', 'opc-note.js')))
         self.assertTrue(os.path.isfile(os.path.join(R, 'js', 'opc-note-core.js')))
-        self.assertIn('js/opc-note-core.js?v=1', read('js', 'modules', 'opc-note.js'))
+        self.assertIn('js/opc-note-core.js?v=2', read('js', 'modules', 'opc-note.js'))
+        self.assertIn("if (!card.id)", read('js', 'modules', 'opc-note.js'))
+        self.assertIn("api.go('#/opc-note')", read('js', 'modules', 'opc-note.js'))
         self.assertIn("ShellModules['opc-note']", read('js', 'modules', 'opc-note.js'))
-        self.assertIn("var CACHE = 'hj-v104';", read('sw.js'))
+        self.assertIn("var CACHE = 'hj-v105';", read('sw.js'))
 
     def test_seed_text_and_no_secret(self):
         core = read('js', 'opc-note-core.js')
