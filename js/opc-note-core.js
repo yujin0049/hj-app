@@ -117,6 +117,7 @@
   }
 
   function copyCard(c) {
+    if (!c || typeof c !== 'object') return { id: '', categoryId: '', title: '', body: '', sources: [], date: '', tags: [] };
     return {
       id: String(c.id || ''),
       categoryId: String(c.categoryId || ''),
@@ -129,7 +130,12 @@
   }
 
   function copyCat(c) {
+    if (!c || typeof c !== 'object') return { id: '', name: '' };
     return { id: String(c.id || ''), name: String(c.name || '') };
+  }
+
+  function bag() {
+    return Object.create(null);
   }
 
   function normalizeTags(tags) {
@@ -145,7 +151,9 @@
 
   function normalizeSources(sources) {
     var out = [];
-    (sources || []).forEach(function (s) {
+    if (typeof sources === 'string') sources = sources.trim() ? [sources] : [];
+    if (!Array.isArray(sources)) return out;
+    sources.forEach(function (s) {
       if (!s) return;
       if (typeof s === 'string') {
         var t = s.trim();
@@ -166,26 +174,38 @@
 
   function parseSourcesText(raw) {
     return String(raw || '').split(/\n+/).map(function (line) { return line.trim(); }).filter(Boolean).map(function (line) {
+      var cut = line.lastIndexOf(' | ');
+      if (cut > 0) {
+        var label = line.slice(0, cut).trim();
+        var href = line.slice(cut + 3).trim();
+        if (isHttpUrl(href)) return { text: label || href, url: href };
+      }
       return { text: line, url: isHttpUrl(line) ? line : '' };
     });
   }
 
   function sourcesText(sources) {
-    return normalizeSources(sources).map(function (s) { return s.text; }).join('\n');
+    return normalizeSources(sources).map(function (s) {
+      if (s.url && s.text && s.text !== s.url) return s.text + ' | ' + s.url;
+      return s.url || s.text;
+    }).join('\n');
   }
 
   function cloneState(st) {
-    st = st || emptyState();
+    st = st && typeof st === 'object' ? st : emptyState();
+    var cats = Array.isArray(st.categories) ? st.categories : [];
+    var cards = Array.isArray(st.cards) ? st.cards : [];
+    var deleted = Array.isArray(st.deletedIds) ? st.deletedIds : [];
     return {
       seedVersion: Number(st.seedVersion) || 0,
-      categories: (st.categories || []).map(copyCat).filter(function (c) { return c.id && c.name; }),
-      cards: (st.cards || []).map(copyCard).filter(function (c) { return c.id; }),
-      deletedIds: (st.deletedIds || []).map(String)
+      categories: cats.map(copyCat).filter(function (c) { return c.id && c.name; }),
+      cards: cards.map(copyCard).filter(function (c) { return c.id; }),
+      deletedIds: deleted.map(String)
     };
   }
 
   function ensureCategories(st) {
-    var have = {};
+    var have = bag();
     st.categories.forEach(function (c) { have[c.id] = 1; });
     defaultCategories().forEach(function (c) {
       if (!have[c.id]) st.categories.push(copyCat(c));
@@ -197,9 +217,9 @@
     var st = cloneState(state);
     ensureCategories(st);
     if (st.seedVersion >= SEED_VERSION) return st;
-    var have = {};
+    var have = bag();
     st.cards.forEach(function (c) { have[c.id] = 1; });
-    var gone = {};
+    var gone = bag();
     st.deletedIds.forEach(function (id) { gone[id] = 1; });
     seedCards().forEach(function (c) {
       if (gone[c.id] || have[c.id]) return;
@@ -222,10 +242,14 @@
 
   function save(storage, state) {
     var st = cloneState(state);
+    var ok = false;
     try {
-      if (storage && storage.setItem) storage.setItem(STORE_KEY, JSON.stringify(st));
-    } catch (e) { /* 저장 공간 부족 등은 화면이 알림 */ }
-    return st;
+      if (storage && storage.setItem) {
+        storage.setItem(STORE_KEY, JSON.stringify(st));
+        ok = true;
+      }
+    } catch (e) { ok = false; }
+    return { ok: ok, state: st };
   }
 
   function newId(prefix) {
@@ -259,7 +283,7 @@
   function groupByCategory(state, cards) {
     var st = cloneState(state);
     var list = cards || st.cards;
-    var by = {};
+    var by = bag();
     list.forEach(function (c) {
       var k = c.categoryId || '';
       if (!by[k]) by[k] = [];
@@ -322,26 +346,32 @@
   }
 
   function parseImport(raw) {
-    var obj = raw;
-    if (typeof raw === 'string') {
-      try { obj = JSON.parse(raw); } catch (e) { return { ok: false, error: 'JSON을 읽지 못했어요.' }; }
+    try {
+      var obj = raw;
+      if (typeof raw === 'string') {
+        try { obj = JSON.parse(raw); } catch (e) { return { ok: false, error: 'JSON을 읽지 못했어요.' }; }
+      }
+      if (!obj || typeof obj !== 'object') return { ok: false, error: 'JSON 형식이 아니에요.' };
+      var cards = Array.isArray(obj) ? obj : obj.cards;
+      var categories = Array.isArray(obj) ? [] : obj.categories;
+      if (categories == null) categories = [];
+      if (!Array.isArray(cards)) return { ok: false, error: '카드 목록이 없어요.' };
+      if (!Array.isArray(categories)) return { ok: false, error: '카테고리 목록이 올바르지 않아요.' };
+      return {
+        ok: true,
+        categories: categories.map(copyCat).filter(function (c) { return c.id && c.name; }),
+        cards: cards.map(copyCard).filter(function (c) { return c.id && c.title; })
+      };
+    } catch (e) {
+      return { ok: false, error: '가져올 내용을 읽지 못했어요.' };
     }
-    if (!obj || typeof obj !== 'object') return { ok: false, error: 'JSON 형식이 아니에요.' };
-    var cards = Array.isArray(obj) ? obj : obj.cards;
-    var categories = Array.isArray(obj) ? [] : (obj.categories || []);
-    if (!Array.isArray(cards)) return { ok: false, error: '카드 목록이 없어요.' };
-    return {
-      ok: true,
-      categories: categories.map(copyCat).filter(function (c) { return c.id && c.name; }),
-      cards: cards.map(copyCard).filter(function (c) { return c.id && c.title; })
-    };
   }
 
   function importPlan(state, incoming) {
     var st = cloneState(state);
     var parsed = incoming && incoming.ok != null ? incoming : parseImport(incoming);
     if (!parsed.ok) return parsed;
-    var have = {};
+    var have = bag();
     st.cards.forEach(function (c) { have[c.id] = 1; });
     var conflicts = [];
     var fresh = [];
@@ -356,7 +386,7 @@
     var st = cloneState(state);
     var plan = importPlan(st, incoming);
     if (!plan.ok) return { state: st, added: 0, overwritten: 0, skipped: 0, error: plan.error };
-    var catHave = {};
+    var catHave = bag();
     st.categories.forEach(function (c) { catHave[c.id] = 1; });
     (plan.categories || []).forEach(function (c) {
       if (!catHave[c.id]) {

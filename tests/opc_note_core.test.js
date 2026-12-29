@@ -106,3 +106,39 @@ test('저장한 뒤 다시 읽어도 그대로다', () => {
   assert.equal(C.findCard(again, 'keep-1').body, '남음');
   assert.equal(again.cards.length, 10);
 });
+
+test('저장 실패는 ok false', () => {
+  const bad = { getItem() { return null; }, setItem() { throw new Error('quota'); } };
+  const got = C.save(bad, C.emptyState());
+  assert.equal(got.ok, false);
+});
+
+test('이름과 주소가 다른 출처는 글자로 왕복한다', () => {
+  const text = C.sourcesText([{ text: 'DeepSeek 소식', url: 'https://api-docs.deepseek.com/updates.md' }]);
+  assert.equal(text, 'DeepSeek 소식 | https://api-docs.deepseek.com/updates.md');
+  const parsed = C.parseSourcesText(text);
+  assert.equal(parsed[0].text, 'DeepSeek 소식');
+  assert.equal(parsed[0].url, 'https://api-docs.deepseek.com/updates.md');
+});
+
+test('깨진 가져오기는 던지지 않고 실패로 돌린다', () => {
+  assert.equal(C.parseImport('{').ok, false);
+  assert.equal(C.parseImport({ cards: [null], categories: 'nope' }).ok, false);
+  const ok = C.parseImport({ cards: [{ id: 'a', title: '카드', sources: 'https://example.invalid' }] });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.cards[0].sources[0].url, 'https://example.invalid');
+});
+
+test('constructor 같은 id도 새 카드로 가져온다', () => {
+  const st = C.load(mem());
+  const incoming = {
+    cards: [
+      Object.assign({}, st.cards[0], { title: '덮어쓴 제목' }),
+      { id: 'constructor', categoryId: C.CAT_APPLY, title: '특수 id', body: '', sources: [], date: '', tags: [] }
+    ]
+  };
+  const plan = C.importPlan(st, incoming);
+  assert.equal(plan.fresh.some((c) => c.id === 'constructor'), true);
+  const skipped = C.applyImport(st, incoming, false);
+  assert.equal(C.findCard(skipped.state, 'constructor').title, '특수 id');
+});

@@ -44,6 +44,9 @@
     try { return root.localStorage; } catch (e) { return null; }
   }
 
+  var renderSeq = 0;
+  var listFilter = { q: '', cat: '' };
+
   function readState() {
     var C = core();
     var st = C.load(storage());
@@ -53,6 +56,20 @@
 
   function writeState(st) {
     return core().save(storage(), st);
+  }
+
+  function stillHere(el, api, seq) {
+    if (seq !== renderSeq) return false;
+    if (!el || !el.isConnected) return false;
+    return api.route().name === 'opc-note';
+  }
+
+  function listHref() {
+    return href(listFilter);
+  }
+
+  function editHref(id) {
+    return '#/opc-note/edit/' + encodeURIComponent(id);
   }
 
   function qget(api) {
@@ -99,22 +116,31 @@
 
   function render(el, api) {
     style();
+    var seq = ++renderSeq;
     el.innerHTML = '<section class="card sk" aria-busy="true"><p class="muted">불러오는 중…</p><i></i><i></i><i></i></section>';
     loadCore().then(function () {
-      if (!el.isConnected) return;
+      if (!stillHere(el, api, seq)) return;
       var parts = api.route().parts;
       if (parts[1] === 'new') return editor(el, api, blankCard(readState()));
-      if (parts[1]) {
-        var found = core().findCard(readState(), parts[1]);
+      if (parts[1] === 'edit' && parts[2]) {
+        var found = core().findCard(readState(), parts[2]);
         if (!found) {
           el.innerHTML = '<button class="linkish" id="back" type="button">← 노트</button><section class="card"><p>없는 카드예요.</p></section>';
-          el.querySelector('#back').onclick = function () { api.go('#/opc-note'); };
+          el.querySelector('#back').onclick = function () { api.go(listHref()); };
           return;
         }
         return editor(el, api, found);
       }
+      if (parts[1] && parts[1] !== 'edit') {
+        var legacy = core().findCard(readState(), parts[1]);
+        if (legacy) return editor(el, api, legacy);
+        el.innerHTML = '<button class="linkish" id="back" type="button">← 노트</button><section class="card"><p>없는 카드예요.</p></section>';
+        el.querySelector('#back').onclick = function () { api.go(listHref()); };
+        return;
+      }
       board(el, api);
     }).catch(function () {
+      if (!stillHere(el, api, seq)) return;
       el.innerHTML = '<section class="card"><p>노트 계산 파일을 불러오지 못했어요. 새로고침해 주세요.</p></section>';
     });
   }
@@ -174,13 +200,14 @@
   function bindList(el, api) {
     var C = core();
     el.querySelectorAll('[data-edit]').forEach(function (b) {
-      b.onclick = function () { api.go('#/opc-note/' + b.getAttribute('data-edit')); };
+      b.onclick = function () { api.go(editHref(b.getAttribute('data-edit'))); };
     });
     el.querySelectorAll('[data-del]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-del');
         if (!confirm('이 카드를 지울까요?')) return;
-        writeState(C.deleteCard(readState(), id));
+        var saved = writeState(C.deleteCard(readState(), id));
+        if (!saved.ok) { api.toast('이 기기에 저장하지 못했어요.'); return; }
         api.toast('지웠어요.');
         api.refresh();
       };
@@ -191,6 +218,7 @@
     var C = core();
     var st = readState();
     var f = qget(api);
+    listFilter = { q: f.q, cat: f.cat };
     var h = '<div class="on-wrap"><button class="linkish" id="back" type="button">← 더보기</button>';
     h += '<section class="card on-head"><h1>AI 1인 스타트업(OPC) 노트</h1>';
     h += '<p>메모 카드는 이 기기에만 저장돼요. 서버로 보내지 않아요.</p>';
@@ -210,6 +238,7 @@
       if (!box) return;
       box.innerHTML = listHtml(api, readState(), f);
       bindList(el, api);
+      listFilter = { q: f.q, cat: f.cat };
       syncHash(f);
     }
 
@@ -243,7 +272,13 @@
     el.querySelector('#on-addcat').onclick = function () {
       var name = (el.querySelector('#on-newcat').value || '').trim();
       if (!name) { api.toast('카테고리 이름을 적어 주세요.'); return; }
-      writeState(C.addCategory(readState(), name));
+      var before = readState();
+      if (before.categories.some(function (c) { return c.name === name; })) {
+        api.toast('이미 있는 카테고리예요.');
+        return;
+      }
+      var saved = writeState(C.addCategory(before, name));
+      if (!saved.ok) { api.toast('이 기기에 저장하지 못했어요.'); return; }
       api.toast('카테고리를 넣었어요.');
       api.refresh();
     };
@@ -253,23 +288,33 @@
       api.toast('JSON 파일을 내려받았어요.');
     };
     var file = el.querySelector('#on-file');
-    el.querySelector('#on-import').onclick = function () { file.click(); };
+    el.querySelector('#on-import').onclick = function () {
+      file.value = '';
+      file.click();
+    };
     file.onchange = function () {
       var f0 = file.files && file.files[0];
+      file.value = '';
       if (!f0) return;
       var reader = new FileReader();
       reader.onload = function () {
-        var plan = C.importPlan(readState(), String(reader.result || ''));
+        if (!el.isConnected || api.route().name !== 'opc-note' || api.route().parts[1]) return;
+        var plan;
+        try { plan = C.importPlan(readState(), String(reader.result || '')); }
+        catch (err) { api.toast('가져오지 못했어요.'); return; }
         if (!plan.ok) { api.toast(plan.error || '가져오지 못했어요.'); return; }
         var overwrite = true;
         if (plan.conflicts.length) {
           overwrite = confirm('같은 카드 ' + plan.conflicts.length + '장이 있어요. 덮어쓸까요?');
         }
+        if (!el.isConnected || api.route().name !== 'opc-note' || api.route().parts[1]) return;
         var result = C.applyImport(readState(), plan, overwrite);
-        writeState(result.state);
+        var saved = writeState(result.state);
+        if (!saved.ok) { api.toast('이 기기에 저장하지 못했어요.'); return; }
         api.toast('넣음 ' + result.added + ' · 덮어씀 ' + result.overwritten + ' · 건너뜀 ' + result.skipped);
         api.refresh();
       };
+      reader.onerror = function () { api.toast('가져오지 못했어요.'); };
       reader.readAsText(f0);
     };
   }
@@ -283,20 +328,26 @@
   function editor(el, api, card) {
     var C = core();
     var st = readState();
-    var catOpts = st.categories.map(function (c) {
+    var knownCat = st.categories.some(function (c) { return c.id === card.categoryId; });
+    var catOpts = '';
+    if (!card.categoryId || !knownCat) {
+      catOpts += '<option value="' + api.esc(card.categoryId || '') + '" selected>' + api.esc(card.categoryId ? card.categoryId : '분류 없음') + '</option>';
+    }
+    catOpts += st.categories.map(function (c) {
       return '<option value="' + api.esc(c.id) + '"' + (card.categoryId === c.id ? ' selected' : '') + '>' + api.esc(c.name) + '</option>';
     }).join('');
+    var dateOk = !card.date || /^\d{4}-\d{2}-\d{2}$/.test(card.date);
     el.innerHTML = '<div class="on-wrap"><button class="linkish" id="back" type="button">← 노트</button><section class="card"><h1>' + (card.id ? '카드 고치기' : '카드 추가') + '</h1>' +
       field('f-title', '제목', api.esc(card.title)) +
       field('f-body', '본문', api.esc(card.body), 'area') +
       field('f-src', '출처 (한 줄에 하나)', api.esc(C.sourcesText(card.sources)), 'area') +
-      field('f-date', '날짜', api.esc(card.date), 'date') +
+      field('f-date', '날짜', api.esc(card.date), dateOk ? 'date' : 'text') +
       field('f-tags', '태그 (쉼표로 구분)', api.esc((card.tags || []).join(', '))) +
       '<label class="field"><span>카테고리</span><select id="f-cat">' + catOpts + '</select></label>' +
       '<div class="row"><button class="btn" id="save" type="button">저장</button>' +
       (card.id ? '<button class="btn-ghost" id="del" type="button">지우기</button>' : '') +
       '</div></section></div>';
-    el.querySelector('#back').onclick = function () { api.go('#/opc-note'); };
+    el.querySelector('#back').onclick = function () { api.go(listHref()); };
     el.querySelector('#save').onclick = function () {
       var item = {
         id: card.id || C.newId('opc'),
@@ -308,16 +359,18 @@
         categoryId: document.getElementById('f-cat').value
       };
       if (!item.title) { api.toast('제목을 적어 주세요.'); return; }
-      writeState(C.upsertCard(readState(), item));
+      var saved = writeState(C.upsertCard(readState(), item));
+      if (!saved.ok) { api.toast('이 기기에 저장하지 못했어요.'); return; }
       api.toast('저장했어요.');
-      api.go('#/opc-note');
+      api.go(listHref());
     };
     var del = el.querySelector('#del');
     if (del) del.onclick = function () {
       if (!confirm('이 카드를 지울까요?')) return;
-      writeState(C.deleteCard(readState(), card.id));
+      var saved = writeState(C.deleteCard(readState(), card.id));
+      if (!saved.ok) { api.toast('이 기기에 저장하지 못했어요.'); return; }
       api.toast('지웠어요.');
-      api.go('#/opc-note');
+      api.go(listHref());
     };
   }
 

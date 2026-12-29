@@ -181,7 +181,7 @@ async function cdpSession(wsUrl) {
       return hit ? hit.getAttribute('data-id') : '';
     })()`);
     if (!addedId) fail('add-id', 'none');
-    await evalExpr(`location.hash = '#/opc-note/' + ${JSON.stringify(addedId)}`);
+    await evalExpr(`location.hash = '#/opc-note/edit/' + encodeURIComponent(${JSON.stringify(addedId)})`);
     await waitReady('editor');
     await evalExpr(`(() => {
       document.getElementById('f-title').value = '시험 고친 카드';
